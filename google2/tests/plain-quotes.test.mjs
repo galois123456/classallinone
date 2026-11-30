@@ -46,3 +46,5 @@ test('paste and beforeinput insertion normalize before storage, preserve surroun
  n.setSelectionRange(0,0);const before=new w.InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'insertText',data:'“'});n.dispatchEvent(before);assert.equal(before.defaultPrevented,true);assert.equal(n.value,'"앞 \'책\'뒤');
  n.value='‘기존 원문’';n.dispatchEvent(new w.InputEvent('input',{bubbles:true,inputType:'historyUndo'}));assert.equal(n.value,'‘기존 원문’');assert.equal(w.recordApp.getState().sheets[0].students[0].activityTexts.book,'‘기존 원문’');
 });
+
+test('fullwidth characters and spaces normalize without altering mathematics',t=>{const{w}=load(t,'integrated');assert.equal(w.RecordPlainQuotes.normalize('Ａ１，　Ｂ２！、。 ①²′−×'), 'A1, B2!,. ①²′−×')});

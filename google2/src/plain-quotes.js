@@ -3,6 +3,9 @@
 (() => {
   if (window.RecordPlainQuotes) return;
   const normalize = value => String(value ?? '')
+    .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[　\u00a0\u202f]/g, ' ')
+    .replace(/[、﹐]/g, ',').replace(/[。﹒]/g, '.')
     .replace(/[\u2018\u2019\u201a\u201b\uff07]/g, "'")
     .replace(/[\u201c\u201d\u201e\u201f\uff02]/g, '"');
   window.RecordPlainQuotes = Object.freeze({ normalize });
