@@ -11,6 +11,7 @@ import {emptyPayload} from '../src/sync.js';
 const root=new URL('../',import.meta.url);
 const pages=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function waitUntil(ready){const deadline=Date.now()+5000;while(!ready()){if(Date.now()>deadline)throw Error('Application did not finish initialization');await sleep(20);}}
 function page(html,parent,runScripts='outside-only'){
  const errors=[];const d=new JSDOM(html,{url:'https://records.example.com/',runScripts,pretendToBeVisual:true,virtualConsole:new VirtualConsole().on('jsdomError',e=>{if(e.type!=='css parsing')errors.push(e.message);}),beforeParse(w){
   w.__dispose=w.close.bind(w);Object.defineProperty(w,'crypto',{value:webcrypto});w.TextEncoder=TextEncoder;w.TextDecoder=TextDecoder;w.CompressionStream=CompressionStream;w.DecompressionStream=DecompressionStream;w.Response=Response;w.Blob=Blob;w.BroadcastChannel=undefined;
@@ -33,7 +34,7 @@ test('Google sign-in resumes session, opens all five editors, saves assessment a
  if(options.method==='POST'){const data=unpack(JSON.parse(options.body));assert.equal(data.revision,row.revision);row={revision:row.revision+1,payload:data.payload};saved++;return new Response(JSON.stringify({revision:row.revision,updated_at:new Date().toISOString()}));}
  return new Response(JSON.stringify(pack(row)));
  };
- vm.runInContext(bundled.outputFiles[0].text,outer.d.getInternalVMContext());await sleep(100);
+ vm.runInContext(bundled.outputFiles[0].text,outer.d.getInternalVMContext());await waitUntil(()=>w.__recordStorage);
  assert.equal(w.document.getElementById('workspace').hidden,false);assert.equal(w.document.getElementById('userEmail').textContent,'teacher@example.com');assert.ok(w.__recordStorage);
  const frame=w.document.querySelector('#editorHost iframe');assert.ok(frame);
  const shell=page(frame.srcdoc,w);Object.defineProperty(frame,'contentWindow',{value:shell.w});Object.defineProperty(frame,'contentDocument',{value:shell.w.document});
@@ -43,7 +44,7 @@ test('Google sign-in resumes session, opens all five editors, saves assessment a
   const inner=shell.w.document.getElementById(name+'Frame');Object.defineProperty(inner,'contentWindow',{value:apps[name].w});Object.defineProperty(inner,'contentDocument',{value:apps[name].w.document});
  }
  for(const script of shell.w.document.scripts)vm.runInContext(script.textContent,shell.d.getInternalVMContext());
- shell.w.eval("installSharedRoster()");await sleep(200);assert.deepEqual(shell.errors,[]);assert.ok(shell.w.document.querySelector('.desktop-cloud-status'));assert.match(shell.w.document.body.textContent,/구글 ver1.05/);
+ shell.w.eval("installSharedRoster()");await sleep(200);assert.deepEqual(shell.errors,[]);assert.ok(shell.w.document.querySelector('.desktop-cloud-status'));assert.match(shell.w.document.body.textContent,/구글 ver1.06/);
  const a=apps.assessment.w;const ab=JSON.parse(JSON.stringify(a.recordApp.getState()));ab.classes.find(c=>c.id===ab.activeId).data.students=[{id:'test-student',no:'30101',name:'가상학생',scores:{}}];const ac=ab.classes.find(c=>c.id===ab.activeId);ac.data.evaluations.forEach(e=>e.weight='0');ac.data.evaluations.push({id:'idwrittencheck',kind:'written',writtenOrder:1,name:'1회고사',items:[],objectiveMax:'60',essayMax:'40',weight:'100'});ac.data.students[0].scores={'idwrittencheck:objective':'30','idwrittencheck:essay':'20'};
  const common={classes:ab.classes.map(c=>({id:c.id,name:c.name,students:c.data.students.map(st=>({id:st.id,number:st.no,name:st.name+' 수정'}))}))};
  const projected=shell.w.projectRoster('assessment',ab,common);assert.equal(projected.classes.find(c=>c.id===ab.activeId).data.students[0].scores['idwrittencheck:objective'],'30');

@@ -1,12 +1,14 @@
+import { readFileSync } from 'node:fs';
+const plainQuotesSource=readFileSync(new URL('../src/plain-quotes.js',import.meta.url),'utf8');
 export function transformEditor(editor){
 const bridge=`<script>Object.defineProperty(window,'localStorage',{value:window.parent.__recordStorage});window.__recordStorage=window.parent.__recordStorage;<\/script>`;
-const inject=html=>html.replace(/<head[^>]*>/i,head=>head+bridge);
+const inject=html=>html.replace(/<script data-record-plain-quotes>[\s\S]*?<\/script>/g,()=>'<script data-record-plain-quotes>\n'+plainQuotesSource+'\n</script>').replace(/<head[^>]*>/i,head=>head+bridge);
 for(const app of ['journal','integrated','macro','helper','assessment']) {
  const re=new RegExp(app+":'([A-Za-z0-9+/=]+)'"); const m=editor.match(re); if(!m)throw Error('편집기 모듈 누락: '+app);
  let inner=inject(Buffer.from(m[1],'base64').toString('utf8'));
  editor=editor.replace(m[0],app+":'"+Buffer.from(inner).toString('base64')+"'");
 }
-editor=inject(editor).replace("version:'2.16'","version:'google1.05'").replace('ver2.16 made by yoonsungho','구글 ver1.05 made by yoonsungho')
+editor=inject(editor).replace("version:'2.16'","version:'google1.06'").replace('ver2.16 made by yoonsungho','구글 ver1.06 made by yoonsungho')
  .replace('자료는 현재 브라우저의 로컬 저장소에 저장됩니다. 주기적으로 통합 백업해 주세요.','자료는 로그인한 Google 계정의 Drive에 저장됩니다. 상단 저장 상태를 확인하고 주기적으로 통합 백업해 주세요.')
  .replace("pending?'저장 중…':'자동 저장됨'","pending?'이 기기 반영 중…':'이 기기 반영됨'");
 editor=editor.replace('</body>',`<script>
