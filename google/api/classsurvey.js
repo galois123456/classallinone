@@ -1,9 +1,9 @@
 // v1.52(1.54 수정: 객관식 직접 추가): 학생 설문. 교사 확인·비밀번호 해시·입력 정리는 이 서버 함수에서만 합니다.
-// Supabase에는 classsurvey_install_v3.sql을 한 번 실행해야 합니다. 환경 변수는 온라인 퀴즈와 같은 것을 씁니다.
+// v1.60: 학번·이름 고치기(rename), 교사 의견(note). Supabase에는 classsurvey_install_v5.sql을 한 번 실행해야 합니다. 환경 변수는 온라인 퀴즈와 같은 것을 씁니다.
 const crypto = require('node:crypto');
 const { getSession, sameOrigin } = require('../lib/oauth');
 const STUDENT = new Set(['join', 'state', 'save']);
-const TEACHER = new Set(['list', 'create', 'results', 'close', 'open', 'delete', 'unlock', 'remove']);
+const TEACHER = new Set(['list', 'create', 'results', 'close', 'open', 'delete', 'unlock', 'remove', 'rename', 'note']);
 const digest = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function passwordHash(code, password) {
@@ -80,6 +80,9 @@ module.exports = async function handler(req, res) {
       try { data.questions = cleanQuestions(body.questions); } catch (e) { return res.status(400).json({ error: e.message }); }
       data.settings = { surveyId: text(body.surveyId, 100), anonymous: body.anonymous === true };
     }
+    if (action === 'rename' || action === 'note') { if (!data.roomId || !data.responseId) return res.status(400).json({ error: '설문 방 정보가 올바르지 않습니다.' }); }
+    if (action === 'rename') { data.studentNumber = text(body.studentNumber, 20).trim(); data.name = text(body.name, 30).trim(); }
+    if (action === 'note') data.note = text(body.note, 4000);
     if (action === 'join') {
       data.code = String(body.code || '').toUpperCase().replace(/\s/g, '').slice(0, 20);
       data.passwordHash = passwordHash(data.code, String(body.password || '').slice(0, 80));
@@ -98,7 +101,7 @@ module.exports = async function handler(req, res) {
     const result = await response.json();
     if (!response.ok) {
       if (result.code === 'P0001') return res.status(400).json({ error: result.message });
-      if (result.code === 'PGRST202' || result.code === '42883' || result.code === '42P01') return res.status(503).json({ error: 'Supabase에 설문 SQL 설치가 필요합니다. classsurvey_install_v4.sql을 SQL Editor에서 실행하세요.' });
+      if (result.code === 'PGRST202' || result.code === '42883' || result.code === '42P01') return res.status(503).json({ error: 'Supabase에 설문 SQL 설치가 필요합니다. classsurvey_install_v5.sql을 SQL Editor에서 실행하세요.' });
       console.error('classsurvey database error', result.code);
       return res.status(500).json({ error: '설문 요청을 처리하지 못했습니다. 잠시 후 다시 시도하세요.' });
     }
